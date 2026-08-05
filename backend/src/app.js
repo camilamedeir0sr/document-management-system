@@ -23,6 +23,35 @@ app.get('/health', (req, res) => {
   res.json({ status: 'ok' });
 });
 
+app.use((error, req, res, next) => {
+  if (res.headersSent) {
+    return next(error);
+  }
+
+  if (error && error.name === 'MulterError') {
+    if (error.code === 'LIMIT_FILE_SIZE') {
+      return res.status(413).json({
+        error: 'Arquivo acima do limite permitido.',
+        code: 'FILE_TOO_LARGE'
+      });
+    }
+
+    return res.status(400).json({
+      error: 'Falha ao processar o upload.',
+      code: 'UPLOAD_ERROR'
+    });
+  }
+
+  const status = error?.status || 500;
+  const code = error?.code || 'INTERNAL_ERROR';
+  const message = status === 500 ? 'Erro interno do servidor.' : (error?.message || 'Erro na requisição.');
+
+  return res.status(status).json({
+    error: message,
+    code
+  });
+});
+
 if (require.main === module) {
   app.listen(PORT, () => {
     console.log(`DMS backend ouvindo na porta ${PORT}`);
